@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Smart AI Chatbot Assistant{% endblock %}
+
+{% block extra_head %}
+<!-- Markdown rendering -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<!-- Code syntax highlighting -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="app-shell">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-stars"></i>
+        <span>Smart AI Chat</span>
+      </div>
+      <button class="icon-btn d-lg-none" id="closeSidebarBtn" title="Close sidebar">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <button class="btn new-chat-btn" id="newChatBtn">
+      <i class="bi bi-plus-lg"></i> New Chat
+    </button>
+
+    <div class="sidebar-search">
+      <i class="bi bi-search"></i>
+      <input type="text" id="searchChats" placeholder="Search conversations...">
+    </div>
+
+    <div class="chat-list" id="chatList">
+      {% for chat in chats %}
+      <div class="chat-item" data-chat-id="{{ chat.id }}">
+        <i class="bi bi-chat-left-text"></i>
+        <span class="chat-item-title">{{ chat.title }}</span>
+        <div class="chat-item-actions">
+          <button class="icon-btn rename-chat-btn" title="Rename"><i class="bi bi-pencil"></i></button>
+          <button class="icon-btn export-chat-btn" title="Export to PDF"><i class="bi bi-download"></i></button>
+          <button class="icon-btn delete-chat-btn" title="Delete"><i class="bi bi-trash"></i></button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="avatar">{{ current_user.username[0]|upper }}</div>
+        <span>{{ current_user.username }}</span>
+      </div>
+      <a href="{{ url_for('logout') }}" class="icon-btn" title="Logout">
+        <i class="bi bi-box-arrow-right"></i>
+      </a>
+    </div>
+  </aside>
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <!-- ============ MAIN AREA ============ -->
+  <div class="main-area">
+
+    <!-- Top Navbar -->
+    <nav class="top-navbar">
+      <button class="icon-btn d-lg-none" id="openSidebarBtn" title="Open sidebar">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="navbar-title" id="currentChatTitle">Smart AI Chatbot Assistant</div>
+      <div class="navbar-actions">
+        <button class="icon-btn" id="uploadFileBtn" title="Upload a text file for context">
+          <i class="bi bi-paperclip"></i>
+        </button>
+        <button class="icon-btn" id="themeToggleBtn" title="Toggle dark / light mode">
+          <i class="bi bi-sun-fill" id="themeIcon"></i>
+        </button>
+      </div>
+    </nav>
+
+    <!-- File context banner -->
+    <div class="file-context-banner d-none" id="fileContextBanner">
+      <i class="bi bi-file-earmark-text"></i>
+      <span id="fileContextName"></span>
+      <button class="icon-btn" id="removeFileContextBtn" title="Remove"><i class="bi bi-x"></i></button>
+    </div>
+
+    <!-- Chat messages -->
+    <main class="chat-area" id="chatArea">
+      <div class="empty-state" id="emptyState">
+        <i class="bi bi-robot"></i>
+        <h2>Smart AI Chatbot Assistant</h2>
+        <p>Ask me anything, upload a document for context, or start a new conversation from the sidebar.</p>
+      </div>
+      <div class="messages" id="messages"></div>
+      <div class="typing-indicator d-none" id="typingIndicator">
+        <div class="message-avatar bot-avatar"><i class="bi bi-robot"></i></div>
+        <div class="typing-dots"><span></span><span></span><span></span></div>
+      </div>
+    </main>
+
+    <!-- Composer -->
+    <footer class="composer">
+      <div class="composer-inner">
+        <textarea id="messageInput" placeholder="Message Smart AI Chatbot..." rows="1" maxlength="4000"></textarea>
+        <button class="send-btn" id="sendBtn" title="Send message">
+          <i class="bi bi-send-fill"></i>
+        </button>
+      </div>
+      <div class="composer-hint">
+        <span id="charCount">0 / 4000</span>
+        <span>Press Enter to send, Shift+Enter for a new line</span>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- Hidden file input for uploads -->
+<input type="file" id="fileInput" accept=".txt,.md,.csv,.log" class="d-none">
+
+<!-- Rename Modal -->
+<div class="modal fade" id="renameModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass">
+      <div class="modal-header">
+        <h5 class="modal-title">Rename Conversation</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="renameInput" class="form-control" maxlength="200">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" id="confirmRenameBtn">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass">
+      <div class="modal-header">
+        <h5 class="modal-title">Delete Conversation</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>This will permanently delete this conversation and all its messages. This action cannot be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Message template (used by JS) -->
+<template id="messageTemplate">
+  <div class="message-row">
+    <div class="message-avatar"></div>
+    <div class="message-bubble">
+      <div class="message-content"></div>
+      <div class="message-meta">
+        <span class="message-time"></span>
+        <div class="message-actions">
+          <button class="icon-btn copy-btn" title="Copy"><i class="bi bi-clipboard"></i></button>
+          <button class="icon-btn rate-btn" data-rating="up" title="Good response"><i class="bi bi-hand-thumbs-up"></i></button>
+          <button class="icon-btn rate-btn" data-rating="down" title="Bad response"><i class="bi bi-hand-thumbs-down"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  window.APP_CONFIG = {
+    maxMessageLength: 4000
+  };
+  window.CURRENT_USERNAME = "{{ current_user.username }}";
+</script>
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}
